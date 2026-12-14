@@ -3,6 +3,7 @@
 #include <condition_variable>
 #include <cstdarg>
 #include <cstdio>
+#include <future>
 #include <mutex>
 #include <thread>
 #include <mpv/client.h>
@@ -140,17 +141,27 @@ int main() {
     if (common_get_property(&env, property, MPV_FORMAT_INT64, &value) != MPV_ERROR_UNINITIALIZED)
         return 1;
 
-    // A new session may publish its VM before the old event thread detaches.
+    // A failed attachment must report failure without entering the event loop.
     JNIInvokeInterface_ vm_functions = {};
     vm_functions.DetachCurrentThread = detach_thread;
     JavaVM old_vm = {&vm_functions}, next_vm = {&vm_functions};
-    event_env = &env;
     g_vm = &old_vm;
+    std::promise<bool> failed;
+    auto failure = failed.get_future();
+    event_thread(&failed);
+    if (failure.get() || attached_vm != &old_vm || detached_vm)
+        return 1;
+
+    // A new session may publish its VM before the old event thread detaches.
+    event_env = &env;
     handoff_vm = &next_vm;
     g_mpv = context;
     g_event_thread_started = true;
-    event_thread(nullptr);
-    if (!callback_ready || attached_vm != &old_vm || detached_vm != &old_vm || g_vm != &next_vm)
+    std::promise<bool> started;
+    auto ready = started.get_future();
+    event_thread(&started);
+    if (!ready.get() || !callback_ready || attached_vm != &old_vm ||
+        detached_vm != &old_vm || g_vm != &next_vm)
         return 1;
     std::puts("JNI context lifetime: property completion, shutdown and ready session handoff passed");
     return 0;

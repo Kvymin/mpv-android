@@ -1,4 +1,6 @@
+#include <future>
 #include <jni.h>
+#include <utility>
 
 #include <mpv/client.h>
 
@@ -111,10 +113,13 @@ void *event_thread(void *arg)
 {
     JavaVM *const vm = g_vm;
     JNIEnv *env = NULL;
-    acquire_jni_env(vm, &env);
-    if (!env) {
-        ALOGE("failed to acquire java env");
-        return NULL;
+    // Signal init before taking the context lock or dispatching any callbacks.
+    {
+        auto attached = std::move(*static_cast<std::promise<bool> *>(arg));
+        const bool ready = acquire_jni_env(vm, &env) && env;
+        attached.set_value(ready);
+        if (!ready)
+            return NULL;
     }
 
     while (1) {
