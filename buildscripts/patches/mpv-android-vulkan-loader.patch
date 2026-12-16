@@ -419,15 +419,13 @@ index 68d1a3e7d3fe308b138bdc729fe0bfb2e202e826..d575c89e951f02f6d09c3bc8106d7425
          }
      }
  
-@@ -1004,7 +1091,7 @@ static bool create_pipeline(
-     // external image here is unnecessary and exposes vendor-specific paths.
+@@ -1005,5 +1092,5 @@ static bool create_pipeline(
      if (!props->externalFormat) {
          VkFormatProperties format_props;
 -        vkGetPhysicalDeviceFormatProperties(
 +        p->GetPhysicalDeviceFormatProperties(
              p->vk->phys_device, props->format, &format_props);
          format_features = format_props.optimalTilingFeatures;
-         bool linear_chroma =
 @@ -1069,7 +1156,7 @@ static bool create_pipeline(
          .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
          .maxLod = 0.0f,
